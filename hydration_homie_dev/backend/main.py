@@ -1,98 +1,311 @@
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from datetime import datetime, timezone
-from typing import Literal
-import sqlite3
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
-app = FastAPI(title="Hydration Homie API")
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
-DB_PATH = "hydration.db"
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
-def connect():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+from database import engine, get_db
+from models import Base, HydrationEvent
+from schemas import (
+    HydrationEventCreate,
+    HydrationEventResponse
+)
 
-with connect() as conn:
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            event_id TEXT UNIQUE NOT NULL,
-            device_id TEXT NOT NULL,
-            event_type TEXT NOT NULL,
-            amount_ml REAL NOT NULL,
-            timestamp TEXT NOT NULL
-        )
-    """)
+Base.metadata.create_all(bind=engine)
 
-class HydrationEvent(BaseModel):
-    event_id: str
-    device_id: str
-    event_type: Literal["drink", "refill"]
-    amount_ml: float = Field(gt=0, le=2000)
+app = FastAPI(
+    title="Hydration Homie API",
+    version="1.0.0"
+)
 
-@app.post("/api/events")
-def add_event(event: HydrationEvent):
-    timestamp = datetime.now(timezone.utc).isoformat()
+DAILY_GOAL_ML = 2000
+MAX_VOLUME_ML = 900
+
+LOCAL_TIMEZONE = ZoneInfo("America/Denver")
+
+# Allow the local React development server
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+
+
+# ==========================================
+# HELPER FUNCTIONS
+# ==========================================
+
+def get_day_bounds(day):
+
+    local_start = datetime.combine(
+        day,
+        datetime.min.time(),
+        tzinfo=LOCAL_TIMEZONE
+    )
+
+    local_end = datetime.combine(
+        day + timedelta(days=1),
+        datetime.min.time(),
+        tzinfo=LOCAL_TIMEZONE
+    )
+
+    return (
+        local_start.astimezone(
+            timezone.utc
+        ).replace(tzinfo=None),
+
+        local_end.astimezone(
+            timezone.utc
+        ).replace(tzinfo=None)
+    )
+
+
+def get_avatar_state(total_consumed):
+
+    progress = (
+        total_consumed / DAILY_GOAL_ML
+    ) * 100
+
+    if progress < 30:
+        return "parched"
+
+    if progress < 75:
+        return "neutral"
+
+    return "well_hydrated"
+
+
+# ==========================================
+# HEALTH CHECK
+# ==========================================
+
+@app.get("/")
+def root():
+
+    return {
+        "message": "Hydration Homie API running"
+    }
+
+
+# ==========================================
+# CREATE HYDRATION EVENT
+# ==========================================
+
+@app.post(
+    "/hydration/events",
+    response_model=HydrationEventResponse
+)
+def create_event(
+    event: HydrationEventCreate,
+    db: Session = Depends(get_db)
+):
+
+    existing = db.query(
+        HydrationEvent
+    ).filter(
+        HydrationEvent.event_id == event.event_id
+    ).first()
+
+    if existing:
+        if any(
+            getattr(existing, key) != value
+            for key, value in event.model_dump().items()
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Event ID already used"
+            )
+
+        return existing
+
+    new_event = HydrationEvent(
+        **event.model_dump()
+    )
+
+    db.add(new_event)
 
     try:
-        with connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO events
-                (event_id, device_id, event_type,
-                 amount_ml, timestamp)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    event.event_id,
-                    event.device_id,
-                    event.event_type,
-                    event.amount_ml,
-                    timestamp
-                )
-            )
-    except sqlite3.IntegrityError:
+        db.commit()
+
+    except IntegrityError:
+        db.rollback()
+
+        existing = db.query(
+            HydrationEvent
+        ).filter(
+            HydrationEvent.event_id == event.event_id
+        ).first()
+
+        if existing and all(
+            getattr(existing, key) == value
+            for key, value in event.model_dump().items()
+        ):
+            return existing
+
         raise HTTPException(
             status_code=409,
-            detail="Event ID already exists"
+            detail="Conflicting event"
         )
 
+    db.refresh(new_event)
+
+    return new_event
+
+
+# ==========================================
+# GET EVENT HISTORY
+# ==========================================
+
+@app.get(
+    "/hydration/events",
+    response_model=list[HydrationEventResponse]
+)
+def get_events(
+    device_id: str = "hydration-homie-01",
+    simulated: bool = True,
+    db: Session = Depends(get_db)
+):
+
+    return db.query(
+        HydrationEvent
+    ).filter(
+        HydrationEvent.device_id == device_id,
+        HydrationEvent.simulated == simulated
+    ).order_by(
+        HydrationEvent.timestamp.desc(),
+        HydrationEvent.id.desc()
+    ).all()
+
+
+# ==========================================
+# GET TODAY'S HYDRATION STATISTICS
+# ==========================================
+
+@app.get("/hydration/today")
+def get_today(
+    device_id: str = "hydration-homie-01",
+    simulated: bool = True,
+    db: Session = Depends(get_db)
+):
+
+    today = datetime.now(
+        LOCAL_TIMEZONE
+    ).date()
+
+    start, end = get_day_bounds(today)
+
+    base_query = db.query(
+        HydrationEvent
+    ).filter(
+        HydrationEvent.device_id == device_id,
+        HydrationEvent.simulated == simulated
+    )
+
+    events = base_query.filter(
+        HydrationEvent.timestamp >= start,
+        HydrationEvent.timestamp < end
+    ).all()
+
+    drinks = [
+        e for e in events
+        if e.event_type == "drink"
+    ]
+
+    refills = [
+        e for e in events
+        if e.event_type == "refill"
+    ]
+
+    total_consumed = sum(
+        e.amount_ml for e in drinks
+    )
+
+    total_refilled = sum(
+        e.amount_ml for e in refills
+    )
+
+    latest_event = base_query.order_by(
+        HydrationEvent.timestamp.desc(),
+        HydrationEvent.id.desc()
+    ).first()
+
+    current_volume = (
+        latest_event.current_volume_ml
+        if latest_event
+        else None
+    )
+
+    progress = (
+        total_consumed / DAILY_GOAL_ML
+    ) * 100
+
     return {
-        "status": "recorded",
-        "event_id": event.event_id
+        "date": today.isoformat(),
+        "device_id": device_id,
+        "simulated": simulated,
+        "total_consumed_ml": total_consumed,
+        "total_refilled_ml": total_refilled,
+        "current_volume_ml": current_volume,
+        "drink_count": len(drinks),
+        "refill_count": len(refills),
+        "daily_goal_ml": DAILY_GOAL_ML,
+        "progress_percent": round(progress, 1),
+        "avatar_state": get_avatar_state(
+            total_consumed
+        )
     }
 
-@app.get("/api/events")
-def get_events():
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT * FROM events ORDER BY timestamp DESC"
-        ).fetchall()
 
-    return [dict(row) for row in rows]
+# ==========================================
+# GET WEEKLY HYDRATION HISTORY
+# ==========================================
 
-@app.get("/api/summary")
-def get_summary():
-    today = datetime.now(timezone.utc).date().isoformat()
+@app.get("/hydration/history")
+def get_history(
+    device_id: str = "hydration-homie-01",
+    simulated: bool = True,
+    db: Session = Depends(get_db)
+):
 
-    with connect() as conn:
-        row = conn.execute(
-            """
-            SELECT COALESCE(SUM(amount_ml), 0)
-            FROM events
-            WHERE event_type = 'drink'
-              AND substr(timestamp, 1, 10) = ?
-            """,
-            (today,)
-        ).fetchone()
+    today = datetime.now(
+        LOCAL_TIMEZONE
+    ).date()
 
-    total = row[0]
+    history = []
 
-    return {
-        "date": today,
-        "total_consumed_ml": total,
-        "daily_goal_ml": 2000,
-        "progress_percent": round(total / 2000 * 100, 1)
-    }
+    for i in range(6, -1, -1):
+
+        day = today - timedelta(days=i)
+
+        start, end = get_day_bounds(day)
+
+        events = db.query(
+            HydrationEvent
+        ).filter(
+            HydrationEvent.device_id == device_id,
+            HydrationEvent.simulated == simulated,
+            HydrationEvent.event_type == "drink",
+            HydrationEvent.timestamp >= start,
+            HydrationEvent.timestamp < end
+        ).all()
+
+        total = sum(
+            event.amount_ml for event in events
+        )
+
+        history.append({
+            "date": day.isoformat(),
+            "day": day.strftime("%a"),
+            "total_consumed_ml": total,
+            "daily_goal_ml": DAILY_GOAL_ML
+        })
+
+    return history
