@@ -14,11 +14,8 @@
 // ==========================================
 
 StorageManager storage;
-
 HydrationTracker tracker(storage);
-
 DisplayManager display(tracker, storage);
-
 SensorManager sensors;
 
 // ==========================================
@@ -26,7 +23,6 @@ SensorManager sensors;
 // ==========================================
 
 String inputBuffer = "";
-
 bool inputOverflow = false;
 
 // ==========================================
@@ -81,7 +77,6 @@ void printHelp() {
   }
 
   Serial.println("help      - Display commands");
-
   Serial.println("================================");
 }
 
@@ -101,8 +96,8 @@ bool parseNumber(
   value = strtof(start, &end);
 
   return end != start &&
-      *end == '\0' &&
-      isfinite(value);
+         *end == '\0' &&
+         isfinite(value);
 }
 
 // ==========================================
@@ -113,28 +108,19 @@ void startSimulatedDrink(float amount) {
 
   if (!SIMULATION_MODE) {
 
-    Serial.println(
-        "[ERROR] Simulation disabled."
-    );
-
+    Serial.println("[ERROR] Simulation disabled.");
     return;
   }
 
   if (simulatedDrinking) {
 
-    Serial.println(
-        "[ERROR] Already drinking."
-    );
-
+    Serial.println("[ERROR] Already drinking.");
     return;
   }
 
   if (!tracker.volumeKnown()) {
 
-    Serial.println(
-        "[ERROR] Enter full first."
-    );
-
+    Serial.println("[ERROR] Enter full first.");
     return;
   }
 
@@ -144,17 +130,13 @@ void startSimulatedDrink(float amount) {
       amount > tracker.remaining()
   ) {
 
-    Serial.println(
-        "[ERROR] Invalid drinking amount."
-    );
-
+    Serial.println("[ERROR] Invalid drinking amount.");
     return;
   }
 
   pendingDrinkAmount = amount;
 
   simulatedDrinking = true;
-
   simulatedDrinkStart = millis();
 
   manualAnimation = false;
@@ -173,7 +155,6 @@ void startSimulatedDrink(float amount) {
 void updateSimulatedDrink() {
 
   if (!simulatedDrinking) {
-
     return;
   }
 
@@ -187,19 +168,14 @@ void updateSimulatedDrink() {
 
   if (tracker.simulateDrink(pendingDrinkAmount)) {
 
-    Serial.println(
-        "[SIMULATION] Drinking complete."
-    );
+    Serial.println("[SIMULATION] Drinking complete.");
 
   } else {
 
-    Serial.println(
-        "[ERROR] Simulated drink failed."
-    );
+    Serial.println("[ERROR] Simulated drink failed.");
   }
 
   simulatedDrinking = false;
-
   pendingDrinkAmount = 0;
 
   tracker.printStatus();
@@ -213,19 +189,14 @@ void simulateRefill(float amount) {
 
   if (tracker.simulateRefill(amount)) {
 
-    Serial.println(
-        "[SIMULATION] Refill complete."
-    );
+    Serial.println("[SIMULATION] Refill complete.");
 
     display.render();
-
     tracker.printStatus();
 
   } else {
 
-    Serial.println(
-        "[ERROR] Invalid refill or bottle full."
-    );
+    Serial.println("[ERROR] Invalid refill or bottle full.");
   }
 }
 
@@ -237,22 +208,15 @@ void fillBottle() {
 
   if (!SIMULATION_MODE) {
 
-    Serial.println(
-        "[ERROR] Simulation disabled."
-    );
-
+    Serial.println("[ERROR] Simulation disabled.");
     return;
   }
 
   if (!tracker.volumeKnown()) {
 
-    tracker.processStableVolume(
-        MAX_VOLUME_ML
-    );
+    tracker.processStableVolume(MAX_VOLUME_ML);
 
-  } else if (
-      tracker.remaining() < MAX_VOLUME_ML
-  ) {
+  } else if (tracker.remaining() < MAX_VOLUME_ML) {
 
     tracker.simulateRefill(
         MAX_VOLUME_ML - tracker.remaining()
@@ -260,7 +224,6 @@ void fillBottle() {
   }
 
   display.render();
-
   tracker.printStatus();
 }
 
@@ -274,11 +237,9 @@ void processCommand(String command) {
   command.toLowerCase();
 
   if (command.length() == 0) {
-
     return;
   }
 
-  // Prevent changes during simulated drinking
   if (
       simulatedDrinking &&
       command != "status" &&
@@ -286,50 +247,49 @@ void processCommand(String command) {
       command != "help"
   ) {
 
-    Serial.println(
-        "[INFO] Wait for drinking to finish."
-    );
-
+    Serial.println("[INFO] Wait for drinking to finish.");
     return;
   }
+
+  // ----------------------------------------
+  // HELP AND DIAGNOSTICS
+  // ----------------------------------------
 
   if (command == "help") {
 
     printHelp();
-
     return;
   }
 
   if (command == "status") {
 
     tracker.printStatus();
-
     return;
   }
 
   if (command == "sensors") {
 
     sensors.printDiagnostics();
-
     return;
   }
 
   if (command == "history") {
 
     storage.printHistory();
-
     return;
   }
 
-  // ========================================
+  // ----------------------------------------
   // MANUAL SCREEN NAVIGATION
-  // ========================================
+  // ----------------------------------------
 
   if (command == "right") {
 
     display.swipeRight();
 
     lastScreenChange = millis();
+
+    Serial.println("[DISPLAY] Weekly history");
 
     return;
   }
@@ -340,12 +300,14 @@ void processCommand(String command) {
 
     lastScreenChange = millis();
 
+    Serial.println("[DISPLAY] Daily intake");
+
     return;
   }
 
-  // ========================================
+  // ----------------------------------------
   // MANUAL ANIMATION
-  // ========================================
+  // ----------------------------------------
 
   if (command == "animate") {
 
@@ -363,9 +325,9 @@ void processCommand(String command) {
     return;
   }
 
-  // ========================================
-  // DRINK COMMAND
-  // ========================================
+  // ----------------------------------------
+  // SIMULATED DRINKING
+  // ----------------------------------------
 
   if (command.startsWith("drink ")) {
 
@@ -381,17 +343,15 @@ void processCommand(String command) {
 
     } else {
 
-      Serial.println(
-          "[ERROR] Invalid drinking amount."
-      );
+      Serial.println("[ERROR] Invalid drinking amount.");
     }
 
     return;
   }
 
-  // ========================================
-  // REFILL COMMAND
-  // ========================================
+  // ----------------------------------------
+  // SIMULATED REFILL
+  // ----------------------------------------
 
   if (command.startsWith("refill ")) {
 
@@ -407,9 +367,7 @@ void processCommand(String command) {
 
     } else {
 
-      Serial.println(
-          "[ERROR] Invalid refill amount."
-      );
+      Serial.println("[ERROR] Invalid refill amount.");
     }
 
     return;
@@ -418,20 +376,18 @@ void processCommand(String command) {
   if (command == "full") {
 
     fillBottle();
-
     return;
   }
 
-  // ========================================
+  // ----------------------------------------
   // DAILY RECORD MANAGEMENT
-  // ========================================
+  // ----------------------------------------
 
   if (command == "nextday") {
 
     tracker.nextDay();
 
     display.render();
-
     tracker.printStatus();
 
     return;
@@ -442,7 +398,6 @@ void processCommand(String command) {
     tracker.resetToday();
 
     display.render();
-
     tracker.printStatus();
 
     return;
@@ -458,15 +413,14 @@ void processCommand(String command) {
     }
 
     display.render();
-
     tracker.printStatus();
 
     return;
   }
 
-  // ========================================
-  // CHANGE HYDRATION GOAL
-  // ========================================
+  // ----------------------------------------
+  // HYDRATION GOAL
+  // ----------------------------------------
 
   if (command.startsWith("goal ")) {
 
@@ -483,23 +437,19 @@ void processCommand(String command) {
 
       display.render();
 
-      Serial.println(
-          "[SYSTEM] Goal updated."
-      );
+      Serial.println("[SYSTEM] Goal updated.");
 
     } else {
 
-      Serial.println(
-          "[ERROR] Invalid goal."
-      );
+      Serial.println("[ERROR] Invalid goal.");
     }
 
     return;
   }
 
-  // ========================================
-  // DIRECT SIMULATED WATER VOLUME
-  // ========================================
+  // ----------------------------------------
+  // DIRECT SIMULATED VOLUME
+  // ----------------------------------------
 
   float volume;
 
@@ -511,16 +461,13 @@ void processCommand(String command) {
     if (tracker.processStableVolume(volume)) {
 
       display.render();
-
       tracker.printStatus();
     }
 
     return;
   }
 
-  Serial.println(
-      "[ERROR] Unknown command. Enter help."
-  );
+  Serial.println("[ERROR] Unknown command. Enter help.");
 }
 
 // ==========================================
@@ -540,9 +487,7 @@ void readSerialCommands() {
 
       if (inputOverflow) {
 
-        Serial.println(
-            "[ERROR] Command too long."
-        );
+        Serial.println("[ERROR] Command too long.");
 
       } else if (inputBuffer.length() > 0) {
 
@@ -550,7 +495,6 @@ void readSerialCommands() {
       }
 
       inputBuffer = "";
-
       inputOverflow = false;
 
     } else {
@@ -574,7 +518,6 @@ void readSerialCommands() {
 void updatePhysicalHydration() {
 
   if (SIMULATION_MODE) {
-
     return;
   }
 
@@ -592,7 +535,7 @@ void updatePhysicalHydration() {
 }
 
 // ==========================================
-// ANIMATION STATE
+// DRINKING ANIMATION STATE
 // ==========================================
 
 void updateAnimationState() {
@@ -621,7 +564,7 @@ void updateAutomaticScreenNavigation() {
 
   unsigned long now = millis();
 
-  // Animation has highest priority
+  // Drinking animation has highest priority.
   if (display.isAnimating()) {
 
     wasAnimating = true;
@@ -629,7 +572,7 @@ void updateAutomaticScreenNavigation() {
     return;
   }
 
-  // After drinking, return to home screen
+  // After drinking, return to daily intake.
   if (wasAnimating) {
 
     wasAnimating = false;
@@ -638,23 +581,22 @@ void updateAutomaticScreenNavigation() {
 
     lastScreenChange = now;
 
+    Serial.println("[DISPLAY] Returned from animation");
+
     return;
   }
 
   if (!AUTO_SCREEN_CYCLE) {
-
     return;
   }
 
-  // Avoid changing screens while moving
-  if (sensors.isMoving()) {
+  // Screen switching is independent of
+  // gyroscope movement and load cell readings.
 
-    lastScreenChange = now;
+  // ----------------------------------------
+  // WEEKLY HISTORY -> DAILY INTAKE
+  // ----------------------------------------
 
-    return;
-  }
-
-  // History -> Home
   if (display.isHistoryScreen()) {
 
     if (
@@ -665,10 +607,15 @@ void updateAutomaticScreenNavigation() {
       display.swipeLeft();
 
       lastScreenChange = now;
+
+      Serial.println("[DISPLAY] Daily intake");
     }
   }
 
-  // Home -> History
+  // ----------------------------------------
+  // DAILY INTAKE -> WEEKLY HISTORY
+  // ----------------------------------------
+
   else {
 
     if (
@@ -679,6 +626,8 @@ void updateAutomaticScreenNavigation() {
       display.swipeRight();
 
       lastScreenChange = now;
+
+      Serial.println("[DISPLAY] Weekly history");
     }
   }
 }
@@ -691,8 +640,8 @@ void setup() {
 
   Serial.begin(115200);
 
-  // Do not wait for a computer connection.
-  // Firmware must operate on battery power.
+  // No waiting for Serial connection.
+  // Works without a laptop.
 
   delay(1500);
 
@@ -701,50 +650,45 @@ void setup() {
   Serial.println("HYDRATION HOMIE - OFFLINE");
   Serial.println("============================");
 
-  // Initialize database
+  // Initialize persistent database.
   if (!storage.begin()) {
 
-    Serial.println(
-        "[WARNING] Persistent storage unavailable."
-    );
+    Serial.println("[WARNING] Storage unavailable.");
   }
 
-  // Initialize LCD
+  // Initialize LCD.
   display.begin();
 
   Serial.println("[LCD] Initialized.");
 
-  // Initialize sensors
+  // Initialize gyroscope and load cell.
   bool sensorsReady = sensors.begin();
 
   if (!sensorsReady) {
 
-    Serial.println(
-        "[WARNING] Sensor initialization incomplete."
-    );
+    Serial.println("[WARNING] Sensor initialization incomplete.");
   }
 
-  // Application mode
   if (SIMULATION_MODE) {
 
     Serial.println("[MODE] SIMULATION");
 
-    Serial.println(
-        "[INFO] Physical tilt animation enabled."
-    );
-
   } else {
 
-    Serial.println(
-        "[MODE] PHYSICAL SENSORS"
-    );
+    Serial.println("[MODE] PHYSICAL SENSORS");
   }
 
   tracker.printStatus();
 
   printHelp();
 
+  // Start on daily intake screen.
+  display.swipeLeft();
+
+  // Start automatic screen timer.
   lastScreenChange = millis();
+
+  Serial.println("[SYSTEM] Automatic screen navigation ready.");
 }
 
 // ==========================================
@@ -753,25 +697,25 @@ void setup() {
 
 void loop() {
 
-  // 1. Read physical sensors
+  // 1. Read gyroscope, accelerometer and load cell.
   sensors.update();
 
-  // 2. Process optional Serial commands
+  // 2. Process optional computer commands.
   readSerialCommands();
 
-  // 3. Complete simulated drinking events
+  // 3. Complete simulated drinking events.
   updateSimulatedDrink();
 
-  // 4. Control drinking animation
+  // 4. Start or stop drinking animation.
   updateAnimationState();
 
-  // 5. Process stable physical water volume
+  // 5. Record real drinking and refill events.
   updatePhysicalHydration();
 
-  // 6. Automatically navigate screens
+  // 6. Automatically switch between LCD screens.
   updateAutomaticScreenNavigation();
 
-  // 7. Render next animation frame
+  // 7. Draw next animation frame.
   display.update();
 
   delay(1);

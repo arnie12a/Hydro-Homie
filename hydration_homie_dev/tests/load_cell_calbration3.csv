@@ -1,0 +1,25 @@
+Empty reference: -657016
+Average: -657016
+Minimum: -657216
+Maximum: -656723
+Range: 493
+
+
+Full reference: -916247
+Average: -916247
+Minimum: -916445
+Maximum: -916101
+Range: 344
+
+
+
+=== CALIBRATION RESULTS ===
+Empty reading: -657016
+Full reading: -916247
+Raw units per mL: -288.034454
+
+Copy into Config.h:
+
+constexpr long EMPTY_READING = -657016;
+constexpr long FULL_READING = -916247;
+constexpr float MAX_VOLUME_ML = 900.00f;
