@@ -33,7 +33,13 @@ Users interact with the system by picking up and drinking from the bottle, activ
 
 ## Software
 
-[Describe the software, technologies used, sensor processing, and web application.] [Arnav will need to fill this out]
+The software for the hydration homie was developed in the Arduino IDE using C++ and ran on the Arduino Nano with ESP32 integration. The software integrates the load cell, accelerometer, gyroscope, and LCD display to track water consumption and provide interactive feedback to the user with regards to their water consumption trends.
+
+The system uses a rule-based approach to detect whether the user is drinking water. It does this by monitoring the movement and orientation of the water bottle. Once the water bottle is placed down, the software compares the previous and current weight measurements to determine how much water was drank. An increase in weight would indicate that water was refilled into the water bottle rather it being drank by the user.
+
+The LCD display features an animated character that changes its expression based on the user's progress towards their hydration goal which they can set for themselves. The display also includes a progress bar, total water consumption, and a weekly bar graph to visualize hydration habits. The trends visualization for weekly and daily patterns gets interchanged every five seconds.
+
+During the development of the project, each hardware component was individually tested before integrating into a single Arduino Program. This allowed us to verify all the hardware components worked on their own making debugging a lot easier when incrementally designing the drinking detection logic.
 
 ## Design and Development
 
@@ -46,7 +52,7 @@ Vikki’s design ultimately used “shelves” that slide into the bottom of the
 Dawson also came up with a design with a rigid side piece attaching the base to the collar, but it was not feasible to 3D print in its existing iteration, but with more iteration and testing it was also a viable design idea.
 
 <p align="center">
-  <img src="photos/design1.jpg" width="45%">
+  <img src="photos/design1.png" width="45%">
   <img src="photos/design2.jpg" width="45%">
 </p>
 
