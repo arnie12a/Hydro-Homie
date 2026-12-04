@@ -41,6 +41,9 @@ The LCD display features an animated character that changes its expression based
 
 During the development of the project, each hardware component was individually tested before integrating into a single Arduino Program. This allowed us to verify all the hardware components worked on their own making debugging a lot easier when incrementally designing the drinking detection logic.
 
+The finished code is under the file directory 
+/hydration_homie_dev/firmware/HydrationHomie
+
 ## Design and Development
 
 ### Model Design
