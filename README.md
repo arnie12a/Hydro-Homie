@@ -46,8 +46,8 @@ Vikki’s design ultimately used “shelves” that slide into the bottom of the
 Dawson also came up with a design with a rigid side piece attaching the base to the collar, but it was not feasible to 3D print in its existing iteration, but with more iteration and testing it was also a viable design idea.
 
 <p align="center">
-  <img src="photos/model-design-1.jpg" width="45%">
-  <img src="photos/model-design-2.jpg" width="45%">
+  <img src="photos/design1.jpg" width="45%">
+  <img src="photos/design2.jpg" width="45%">
 </p>
 
 ### Circuit Build
@@ -55,17 +55,17 @@ Dawson also came up with a design with a rigid side piece attaching the base to 
 Designing the circuit was just a matter of fitting everyone on a proto board small enough to fit under a real hydro flask without frying any of the components. For future projects, building a PCB is likely a better idea.
 
 <p align="center">
-  <img src="photos/circuit-build-1.jpg" width="30%">
-  <img src="photos/circuit-build-2.jpg" width="30%">
-  <img src="photos/circuit-build-3.jpg" width="30%">
+  <img src="photos/circuit1.jpg" width="30%">
+  <img src="photos/circuit2.jpg" width="30%">
+  <img src="photos/circuit3.jpg" width="30%">
 </p>
 
 ### Product Development
 
 <p align="center">
-  <img src="photos/development-1.jpg" width="30%">
-  <img src="photos/development-2.jpg" width="30%">
-  <img src="photos/development-3.jpg" width="30%">
+  <img src="photos/development1.jpg" width="30%">
+  <img src="photos/development2.jpg" width="30%">
+  <img src="photos/development3.jpg" width="30%">
 </p>
 
 ## Final Result
@@ -73,8 +73,7 @@ Designing the circuit was just a matter of fitting everyone on a proto board sma
 We got exactly one take of the project actually working as intended. In theory, it should run off of battery power, autonomously, without needing to be controlled through USBC, but we weren’t quiiiiite able to make it work. The enclosure did come together and was fully functional, which was good.
 
 <p align="center">
-  <img src="photos/result-1.jpg" width="45%">
-  <img src="photos/result-2.jpg" width="45%">
+  <img src="photos/result.jpg" width="45%">
 </p>
 
 ## How to Run
